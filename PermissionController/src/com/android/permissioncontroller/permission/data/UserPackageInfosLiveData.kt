@@ -30,6 +30,8 @@ import com.android.permissioncontroller.permission.model.livedatatypes.LightPack
 import com.android.permissioncontroller.permission.utils.ContextCompat
 import com.android.permissioncontroller.permission.utils.v35.MultiDeviceUtils
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A LiveData which tracks all of the packageinfos installed for a given user.
@@ -81,7 +83,7 @@ private constructor(
         }
 
         val packageInfos =
-            if (SdkLevel.isAtLeastU()) {
+            loadMutex.withLock { if (SdkLevel.isAtLeastU()) {
                 app.applicationContext.packageManager.getInstalledPackagesAsUser(
                     PackageManager.PackageInfoFlags.of(
                         GET_PERMISSIONS.toLong() or GET_ATTRIBUTIONS_LONG or MATCH_ALL.toLong()
@@ -98,7 +100,7 @@ private constructor(
                     GET_PERMISSIONS or MATCH_ALL,
                     user.identifier,
                 )
-            }
+            } }
 
         val lightPackageInfos =
             packageInfos.map { packageInfo ->
@@ -151,6 +153,8 @@ private constructor(
      * <p> Key value is a UserHandle, value is its corresponding LiveData.
      */
     companion object : DataRepositoryForDevice<UserHandle, UserPackageInfosLiveData>() {
+        private val loadMutex = Mutex()
+
         override fun newValue(key: UserHandle, deviceId: Int): UserPackageInfosLiveData {
             return UserPackageInfosLiveData(PermissionControllerApplication.get(), key, deviceId)
         }
